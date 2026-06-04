@@ -1,4 +1,4 @@
-# AI Suite Backend
+# FastAPI Backend Boilerplate
 
 Production-grade **FastAPI** boilerplate for the VisaConnect / `ai_suite_db` backend.
 
