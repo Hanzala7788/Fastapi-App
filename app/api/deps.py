@@ -12,7 +12,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import OAuth2PasswordBearer
 
 from app.core.config import Settings, get_settings
@@ -23,6 +23,14 @@ from app.schemas.token import TokenPayload
 from app.services import user_service
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
+def get_request_id(request: Request) -> str | None:
+    """The correlation ID assigned by ``RequestContextMiddleware``."""
+    return getattr(request.state, "request_id", None)
+
+
+RequestIdDep = Annotated[str | None, Depends(get_request_id)]
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
 TokenDep = Annotated[str | None, Depends(oauth2_scheme)]

@@ -104,6 +104,70 @@ curl localhost:8000/metrics
 Use the `CurrentUser` dependency for endpoints that need a local account, or
 `CurrentPrincipal` / `require_role(...)` for endpoints that accept either issuer.
 
+## API response structure
+
+Every JSON response uses a consistent envelope (defined in `app/schemas/response.py`).
+
+**Success:**
+
+```json
+{
+  "data": { "id": "…", "email": "ada@example.com", "role": "customer" },
+  "meta": { "request_id": "8f1c…", "pagination": null }
+}
+```
+
+**Error** (from `app/core/exceptions.py`):
+
+```json
+{
+  "error": { "code": "conflict", "message": "A user with this email already exists" },
+  "meta": { "request_id": "8f1c…" }
+}
+```
+
+Endpoints return `ResponseEnvelope[T]` (a PEP 695 generic), so the OpenAPI schema stays
+fully typed. The one exception is `POST /api/v1/auth/login`, which returns the bare
+`{access_token, token_type}` to comply with OAuth2 (RFC 6749).
+
+## Pagination
+
+List endpoints use offset/page-based pagination via the `PaginationDep` dependency
+(`?page=1&page_size=20`; `page_size` capped at 100). The `paginate()` helper returns
+`(items, total)` and `page_meta()` builds the metadata block:
+
+```
+GET /api/v1/users?page=1&page_size=2     # admin only
+```
+```json
+{
+  "data": [ { "id": "…", "email": "…" }, { "id": "…", "email": "…" } ],
+  "meta": {
+    "request_id": "8f1c…",
+    "pagination": {
+      "page": 1, "page_size": 2, "total_items": 5,
+      "total_pages": 3, "has_next": true, "has_previous": false
+    }
+  }
+}
+```
+
+To paginate a new endpoint:
+
+```python
+from app.api.pagination import PaginationDep, paginate, page_meta
+from app.schemas.response import ResponseEnvelope
+
+@router.get("", response_model=ResponseEnvelope[list[ThingRead]])
+async def list_things(params: PaginationDep, session: SessionDep, request_id: RequestIdDep):
+    stmt = select(Thing).where(Thing.is_archived.is_(False)).order_by(Thing.created_at.desc())
+    items, total = await paginate(session, stmt, params)
+    return ResponseEnvelope[list[ThingRead]](
+        data=[ThingRead.model_validate(t) for t in items],
+        meta=page_meta(params, total, request_id),
+    )
+```
+
 ## Full stack via Docker
 
 ```bash

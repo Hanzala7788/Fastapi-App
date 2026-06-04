@@ -23,8 +23,9 @@ async def test_register_returns_user(client: AsyncClient) -> None:
     resp = await client.post(REGISTER, json=CREDS)
     assert resp.status_code == 201
     body = resp.json()
-    assert body["email"] == CREDS["email"]
-    assert "hashed_password" not in body  # never leak the hash
+    assert body["data"]["email"] == CREDS["email"]
+    assert "hashed_password" not in body["data"]  # never leak the hash
+    assert body["meta"]["request_id"]  # envelope carries the correlation id
 
 
 async def test_duplicate_registration_conflicts(client: AsyncClient) -> None:
@@ -38,7 +39,7 @@ async def test_login_and_me_happy_path(client: AsyncClient) -> None:
     token = await _register_and_login(client)
     resp = await client.get(ME, headers={"Authorization": f"Bearer {token}"})
     assert resp.status_code == 200
-    assert resp.json()["email"] == CREDS["email"]
+    assert resp.json()["data"]["email"] == CREDS["email"]
 
 
 async def test_me_requires_auth(client: AsyncClient) -> None:

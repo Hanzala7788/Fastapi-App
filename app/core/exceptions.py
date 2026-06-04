@@ -1,8 +1,12 @@
 """Application exception hierarchy and FastAPI exception handlers.
 
-All handlers return a consistent JSON envelope:
+All handlers return a consistent JSON envelope that mirrors the success envelope
+(``app.schemas.response.ResponseEnvelope``)::
 
-    {"error": {"code": "<machine_code>", "message": "<human message>", "request_id": "..."}}
+    {
+      "error": {"code": "<machine_code>", "message": "<human message>", "detail": ...},
+      "meta":  {"request_id": "..."}
+    }
 """
 
 from __future__ import annotations
@@ -64,14 +68,10 @@ def _request_id(request: Request) -> str | None:
 def _envelope(
     code: str, message: str, request: Request, detail: object = None
 ) -> dict[str, object]:
-    body: dict[str, object] = {
-        "code": code,
-        "message": message,
-        "request_id": _request_id(request),
-    }
+    error: dict[str, object] = {"code": code, "message": message}
     if detail is not None:
-        body["detail"] = detail
-    return {"error": body}
+        error["detail"] = detail
+    return {"error": error, "meta": {"request_id": _request_id(request)}}
 
 
 def register_exception_handlers(app: FastAPI) -> None:
