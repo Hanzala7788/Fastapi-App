@@ -30,7 +30,12 @@ def configure_logging(settings: Settings) -> None:
     renderer: structlog.types.Processor = (
         structlog.processors.JSONRenderer()
         if settings.LOG_JSON
-        else structlog.dev.ConsoleRenderer(colors=sys.stderr.isatty())
+        # Keep local logs human-readable without padded spacing between fields.
+        else structlog.dev.ConsoleRenderer(
+            colors=sys.stderr.isatty(),
+            pad_event=0,
+            pad_level=False,
+        )
     )
 
     structlog.configure(
